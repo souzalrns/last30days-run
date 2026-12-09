@@ -1,0 +1,40 @@
+name: last30days-run
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/run.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Configurar modo gratuito
+        run: |
+          mkdir -p ~/.config/last30days
+          printf 'SETUP_COMPLETE=true\nBROWSER_CONSENT=false\n' > ~/.config/last30days/.env
+      - name: Clonar a skill
+        run: git clone --depth 1 https://github.com/mvanhorn/last30days-skill.git /tmp/skill
+      - name: Pesquisa MCP servers
+        run: |
+          python /tmp/skill/skills/last30days/scripts/last30days.py "MCP servers" --auto-resolve --emit=compact --save-dir=/tmp/l30out > mcp-servers.md 2> mcp-servers.erros.txt || true
+          wc -c mcp-servers.md mcp-servers.erros.txt
+      - name: Pesquisa AI agent frameworks
+        run: |
+          python /tmp/skill/skills/last30days/scripts/last30days.py "AI agent frameworks" --auto-resolve --emit=compact --save-dir=/tmp/l30out > ai-agent-frameworks.md 2> ai-agent-frameworks.erros.txt || true
+          wc -c ai-agent-frameworks.md ai-agent-frameworks.erros.txt
+      - name: Guardar resultados
+        run: |
+          git config user.name "last30days-run"
+          git config user.email "noreply@github.com"
+          mkdir -p resultado
+          cp *.md *.txt resultado/ 2>/dev/null || true
+          git add resultado
+          git commit -m "resultados last30days"
+          git push origin HEAD:main
